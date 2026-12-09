@@ -67,6 +67,9 @@ func _input(event: InputEvent) -> void:
 # ------------------------------------------------------------------ visuals
 
 func _paint(c: Control) -> void:
+	if GameSettings.illustrated():
+		_paint_ill(c)
+		return
 	var vs := c.size
 	for g in [-1, 1]:
 		var center: Vector2 = recognizer.left_center if g == -1 else recognizer.right_center
@@ -118,3 +121,37 @@ func _draw_glove(c: Control, center: Vector2, r: float, side: float, a: float, p
 		var y := -r * 0.55 + float(i) * r * 0.28
 		c.draw_arc(Vector2(r * 0.05, y), r * 0.45, -0.9, 0.9, 8, Color(0.12, 0.12, 0.14, a * 0.7), 2.0, true)
 	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+## Illustrated skin: the Kid's own glove art inside a bronze ring, readable over the painted arena.
+func _paint_ill(c: Control) -> void:
+	var vs := c.size
+	for g in [-1, 1]:
+		var center: Vector2 = recognizer.left_center if g == -1 else recognizer.right_center
+		var pr: float = _pressed[g]
+		var en := recognizer.enabled
+		var a := (0.62 + 0.33 * pr) if en else 0.25
+		var rr := recognizer.button_radius
+		c.draw_circle(center, rr * 0.82, Color(0.05, 0.03, 0.02, 0.30 * a))
+		c.draw_arc(center, rr * 0.82, 0.0, TAU, 48, Color(0.80, 0.60, 0.30, 0.55 * a + 0.3 * pr), 4.0, true)
+		if _hint_special and en:
+			var pulse := 0.5 + 0.5 * sin(_t * 8.0)
+			c.draw_arc(center, rr * 0.90, 0.0, TAU, 48, Color(1.0, 0.75, 0.15, 0.55 + 0.4 * pulse), 7.0, true)
+		var tex := HybridAssets.tex(HybridAssets.part("kid/glove_l" if g == -1 else "kid/glove_r").tex)
+		if tex != null:
+			var s := (rr * 1.05) / float(tex.get_width()) * (1.0 - 0.10 * pr)
+			c.draw_set_transform(center, -0.35 * float(g) + PI * 0.0, Vector2(s, s))
+			c.draw_texture(tex, -Vector2(tex.get_width(), tex.get_height()) * 0.5, Color(1, 1, 1, a))
+			c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if _show_help and en:
+			var inward := -float(g)
+			_arrow_ill(c, center + Vector2(0, -rr * 1.0), Vector2(0, -1), 0.7)
+			_arrow_ill(c, center + Vector2(inward * rr * 1.0, 0), Vector2(inward, 0), 0.7)
+	if _show_help and recognizer.enabled:
+		HudArt.text(c, "tap = jab   swipe in = hook   swipe up = uppercut   swipe ← → dodge   ↓ duck   hold both = block",
+			Vector2(vs.x * 0.5 - 420.0, vs.y - 18.0), 17, Color(0.96, 0.9, 0.78, 0.85), HudArt.ui(), Color(0.05, 0.03, 0.02, 0.8), 4, HORIZONTAL_ALIGNMENT_CENTER, 840.0)
+
+func _arrow_ill(c: Control, p: Vector2, dir: Vector2, a: float) -> void:
+	var n := Vector2(-dir.y, dir.x)
+	var pts := PackedVector2Array([p + dir * 14.0, p - dir * 2.0 + n * 11.0, p - dir * 2.0 - n * 11.0])
+	c.draw_colored_polygon(pts, Color(0.98, 0.9, 0.7, a))
+	c.draw_polyline(PackedVector2Array([pts[0], pts[1], pts[2], pts[0]]), Color(0.1, 0.06, 0.03, a), 2.0, true)

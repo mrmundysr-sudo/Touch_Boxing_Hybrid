@@ -623,3 +623,166 @@ func test_main_scene_loads() -> void:
 	var n := ps.instantiate()
 	check(n != null and n.get_script() != null, "main scene instantiates with its script")
 	n.free()
+
+# ------------------------------------------------------------------ hybrid (illustrated) renderer
+
+func test_hybrid_manifest_assets_and_pivots() -> void:
+	var d: Dictionary = HybridManifest.DATA
+	var bad := 0
+	var total := 0
+	for k in d.parts:
+		var p: Dictionary = d.parts[k]
+		total += 1
+		var t: Texture2D = load(p.tex)
+		if t == null:
+			bad += 1
+			continue
+		for pn in p.pivots:
+			var v: Array = p.pivots[pn]
+			if v[0] < -2 or v[1] < -2 or v[0] > t.get_width() + 2 or v[1] > t.get_height() + 2:
+				bad += 1
+	check(bad == 0 and total >= 12, "hybrid: every part texture loads and every measured pivot lies on its texture", "%d bad of %d" % [bad, total])
+	for k in d.strips:
+		var s: Dictionary = d.strips[k]
+		check(load(s.tex) != null and s.pts.size() >= 20 and int(s.elbow) > 3 and int(s.elbow) < s.pts.size() - 3, "hybrid: skinned strip %s has a centre line and an interior elbow" % k)
+	for who in d.heads:
+		check(d.heads[who].size() == 5, "hybrid: %s has 5 expression heads" % who)
+	for n in ["impact_yellow", "spark_blue", "dizzy_0", "txt_fight", "txt_knockout", "ov_bruise_purple", "ov_blood_drip"]:
+		check(HybridAssets.fx_tex(n) != null, "hybrid: fx texture %s loads" % n)
+	check(load(d.arena.bg) != null and load(d.arena.ring) != null and load(d.arena.crowd_mask) != null, "hybrid: arena layers load")
+
+func test_hybrid_ik_preserves_bone_lengths() -> void:
+	var s := Vector2(0, 0)
+	var ok := true
+	var worst := 0.0
+	for i in 200:
+		var a := TAU * float(i) / 200.0
+		var r := 20.0 + 160.0 * fposmod(float(i) * 0.37, 1.0)
+		var w := Vector2(cos(a), sin(a)) * r
+		var res: Array = SkinnedStrip.ik3(s, w, 90.0, 80.0, 0.6, 1.0, Vector3(0.2, 0.8, 0.5))
+		var e: Vector2 = res[0]
+		var e3 := Vector3(e.x, e.y, float(res[1]))
+		var w3 := Vector3(w.x, w.y, float(res[2]))
+		var reach := w3.length() <= 170.0
+		if reach:
+			worst = maxf(worst, absf(e3.length() - 90.0) + absf(e3.distance_to(w3) - 80.0))
+		if not (is_finite(e.x) and is_finite(e.y)):
+			ok = false
+	check(ok, "hybrid IK: always finite")
+	check(worst < 0.5, "hybrid IK: reachable targets keep both illustrated bone lengths", str(worst))
+
+func _hy_views() -> Array:
+	var cs := CombatSystem.new()
+	var vb := CharacterView.new()
+	vb.setup(CharacterParams.opponent_hybrid(), false, 2)
+	var vk := CharacterView.new()
+	vk.setup(CharacterParams.player_hybrid(), false, 3)
+	vb.foe = vk
+	vk.foe = vb
+	return [cs, vk, vb]
+
+func test_hybrid_rig_stays_connected_through_every_action() -> void:
+	var acts := [[0, T.JAB, -1], [0, T.HOOK, 1], [0, T.UPPERCUT, -1], [1, T.JAB, 1], [1, T.HOOK, -1], [1, T.UPPERCUT, 1],
+		[1, T.SPECIAL, 1], [0, T.DODGE, 1], [0, T.DUCK, 0], [1, T.DODGE, -1]]
+	var r: Array = _hy_views()
+	var cs: CombatSystem = r[0]
+	var views := [r[1], r[2]]
+	var worst_gap := 0.0
+	var worst_stretch := 0.0
+	var finite := true
+	for a in acts:
+		cs.submit_action(int(a[0]), GameAction.make(int(a[1]), int(a[2])))
+		for f in 50:
+			cs.step(DT)
+			for i in 2:
+				var v: CharacterView = views[i]
+				v.update_view(DT, cs.snapshot(i))
+				var hr := v.renderer as HybridRenderer
+				hr._solve_h()
+				for k in 2:
+					for q in [hr._sh[k], hr._el[k], hr._wr[k], hr._gl[k]]:
+						if not (is_finite(q.x) and is_finite(q.y)):
+							finite = false
+					var L: Array = HybridRenderer._strip_lengths(HybridAssets.strip(hr._who + "/arm_" + ("l" if k == 0 else "r")))
+					var l1: float = L[0] * float(hr._P().arm_k)
+					var l2: float = L[1] * float(hr._P().arm_k)
+					worst_gap = maxf(worst_gap, hr._sh[k].distance_to(hr._el[k]) / l1)
+					worst_stretch = maxf(worst_stretch, (hr._sh[k].distance_to(hr._el[k]) + hr._el[k].distance_to(hr._wr[k])) / (l1 + l2))
+	check(finite, "hybrid rig: every joint finite through all punches / defences")
+	check(worst_gap < 1.25, "hybrid rig: upper arm stretches at most 25% beyond the art (no rubber arms)", str(worst_gap))
+	check(worst_stretch < 1.25, "hybrid rig: whole arm stays within 25% of its drawn length", str(worst_stretch))
+	for v in views:
+		v.free()
+
+func test_hybrid_expressions_follow_combat_state() -> void:
+	var r: Array = _hy_views()
+	var cs: CombatSystem = r[0]
+	var vb: CharacterView = r[2]
+	var hr := vb.renderer as HybridRenderer
+	cs.submit_action(1, GameAction.make(T.HOOK, 1))
+	for f in 20:
+		cs.step(DT)
+		vb.update_view(DT, cs.snapshot(1))
+	check(hr._wanted_expression() == "angry", "expression: punching Bruno looks angry", hr._wanted_expression())
+	cs.fighters[1].act = Fighter.Act.STAGGER
+	vb.update_view(DT, cs.snapshot(1))
+	check(hr._wanted_expression() == "stunned", "expression: staggered Bruno looks stunned")
+	var prev := GameSettings.blood_full
+	GameSettings.blood_full = false
+	cs.fighters[1].act = Fighter.Act.NONE
+	for i in 120:
+		vb.cond.update(0.05, 0.15, 0.5)
+	vb.update_view(DT, cs.snapshot(1))
+	var any_hurt := false
+	for i in 30:
+		if hr._wanted_expression() == "hurt":
+			any_hurt = true
+	check(not any_hurt, "reduced blood: the bloodied head is never chosen")
+	for fid in 2:
+		check(HudArt.portrait_expr(1, cs.fighters[1], vb, 1.0) != "hurt", "reduced blood: HUD portrait avoids the bloodied face")
+	for i in 8:
+		vb.cond.register_hit(0, 1 if i % 2 == 0 else -1, 2.5, true)
+	hr._solve_h()
+	hr._ov_cmds.clear()
+	hr._queue_damage()
+	var drip := HybridAssets.fx_tex("ov_blood_drip")
+	var has_drip := false
+	for c in hr._ov_cmds:
+		if c.tex == drip:
+			has_drip = true
+	check(not has_drip and hr._ov_cmds.size() > 0, "reduced blood: bruises shown, no blood drips", str(hr._ov_cmds.size()))
+	GameSettings.blood_full = true
+	hr._ov_cmds.clear()
+	hr._queue_damage()
+	has_drip = false
+	for c in hr._ov_cmds:
+		if c.tex == drip:
+			has_drip = true
+	check(has_drip, "full blood: heavy face damage can show blood")
+	GameSettings.blood_full = prev
+	r[1].free()
+	vb.free()
+
+func test_renderer_toggle_builds_matching_renderer() -> void:
+	var prev := GameSettings.art_style
+	for style in ["illustrated", "pencil"]:
+		GameSettings.art_style = style
+		var v := CharacterView.new()
+		v.setup(CharacterParams.opponent_hybrid() if style == "illustrated" else CharacterParams.opponent(), false, 1)
+		check((v.renderer is HybridRenderer) == (style == "illustrated"), "toggle: %s style builds the matching renderer" % style)
+		v.free()
+	GameSettings.art_style = prev
+
+func test_settings_persist_blood_and_art_style() -> void:
+	var pb := GameSettings.blood_full
+	var pa := GameSettings.art_style
+	GameSettings.blood_full = false
+	GameSettings.art_style = "pencil"
+	GameSettings.save_settings()
+	GameSettings.blood_full = true
+	GameSettings.art_style = "illustrated"
+	GameSettings.load_settings()
+	check(GameSettings.blood_full == false and GameSettings.art_style == "pencil", "settings: blood level and art style persist")
+	GameSettings.blood_full = pb
+	GameSettings.art_style = pa
+	GameSettings.save_settings()

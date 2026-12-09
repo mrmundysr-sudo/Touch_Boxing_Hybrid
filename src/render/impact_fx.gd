@@ -13,6 +13,14 @@ func clear() -> void:
 
 func impact(pos: Vector2, power: float, dir: float) -> void:
 	_fx.append({"k": "impact", "p": pos, "t": 0.0, "d": 0.22 + 0.06 * power, "s": 0.7 + 0.5 * power, "dir": dir, "seed": randf() * 50.0})
+	if GameSettings.illustrated():
+		# spray: blood (full) or sweat (reduced) flicks off in the punch direction on solid hits
+		if power > 0.9:
+			var blood := GameSettings.blood_full and power > 1.3
+			_fx.append({"k": "spray", "p": pos + Vector2(dir * 20.0, 10.0), "t": 0.0, "d": 0.45, "s": 0.45 + 0.2 * power, "dir": dir, "seed": randf() * 50.0, "tex": ("blood_0" if randf() < 0.5 else "blood_1") if blood else "sweat_splash"})
+		for i in int(3 + power * 3.0):
+			_fx.append({"k": "spark", "p": pos, "t": 0.0, "d": 0.25 + randf() * 0.15, "s": 1.0, "dir": dir, "seed": randf() * 50.0,
+				"v": Vector2(dir * randf_range(120.0, 420.0), randf_range(-320.0, 160.0))})
 
 func block(pos: Vector2) -> void:
 	_fx.append({"k": "block", "p": pos, "t": 0.0, "d": 0.25, "s": 1.0, "seed": randf() * 50.0})
@@ -37,6 +45,9 @@ func _process(dt: float) -> void:
 	queue_redraw()
 
 func _draw() -> void:
+	if GameSettings.illustrated():
+		_draw_ill()
+		return
 	for f in _fx:
 		var u: float = f.t / f.d
 		match f.k:
@@ -131,3 +142,66 @@ func _draw_dizzy(pos: Vector2, t: float) -> void:
 		draw_colored_polygon(star, Color(1.0, 0.95, 0.7, 0.95))
 		star.append(star[0])
 		draw_polyline(star, Color(0.1, 0.1, 0.12), 2.2, true)
+
+# ------------------------------------------------------------------ illustrated skin (effects-sheet art)
+
+func _tex(n: String) -> Texture2D:
+	return HybridAssets.fx_tex(n)
+
+func _sprite(n: String, p: Vector2, rot: float, scl: float, a: float, flip: bool = false) -> void:
+	var t := _tex(n)
+	if t == null:
+		return
+	draw_set_transform(p, rot, Vector2(-scl if flip else scl, scl))
+	draw_texture(t, -Vector2(t.get_width(), t.get_height()) * 0.5, Color(1, 1, 1, a))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_ill() -> void:
+	for f in _fx:
+		var u: float = f.t / f.d
+		var e := Animator_ease(u)
+		match f.k:
+			"impact":
+				var big: float = f.s
+				var n := "impact_yellow" if big < 1.1 else ("impact_orange" if big < 1.6 else "impact_red")
+				_sprite(n, f.p, f.seed, (0.45 + 0.55 * e) * (0.55 + 0.35 * big), (1.0 - u * u))
+				_sprite("spark_orange", f.p, -f.seed, (0.3 + 0.9 * e) * 0.6, (1.0 - u) * 0.7)
+			"spark":
+				var v: Vector2 = f.v
+				var p: Vector2 = f.p + v * f.t + Vector2(0, 600.0) * f.t * f.t
+				var tail := p - v.normalized() * (18.0 + 30.0 * (1.0 - u))
+				draw_line(tail, p, Color(1.0, 0.9, 0.55, 1.0 - u), 3.0, true)
+				draw_circle(p, 2.2, Color(1, 1, 0.9, 1.0 - u))
+			"spray":
+				var dirv := Vector2(f.dir, -0.2).normalized()
+				_sprite(f.tex, f.p + dirv * 60.0 * e, f.seed * 0.1, f.s * (0.6 + 0.6 * e), (1.0 - u) * 0.9, f.dir < 0.0)
+			"block":
+				_sprite("spark_blue", f.p, f.seed, 0.35 + 0.55 * e, 1.0 - u)
+				_sprite("impact_dust", f.p, f.seed * 2.0, 0.25 + 0.35 * e, (1.0 - u) * 0.6)
+			"dust":
+				var sz: float = f.s
+				_sprite("ground_burst", f.p + Vector2(0, 20), 0.0, (0.7 + 0.6 * e) * sz, (1.0 - u) * 0.9)
+				_sprite("dust_cloud", f.p + Vector2(-110 * e * sz, -10), 0.0, (0.5 + 0.4 * e) * sz, (1.0 - u) * 0.8)
+				_sprite("dust_low", f.p + Vector2(120 * e * sz, 0), 0.0, (0.5 + 0.4 * e) * sz, (1.0 - u) * 0.8)
+			"swoosh":
+				_sprite("trail_white", f.p + Vector2(-f.dir * 50.0 * e, 0), 0.0, 0.55, (1.0 - u) * 0.85, f.dir > 0.0)
+			"text":
+				_draw_text_ill(f, u)
+	for d in _dizzy:
+		var frame := int(d.t * 8.0) % 4
+		_sprite("dizzy_%d" % frame, d.pos + Vector2(0, -150), sin(d.t * 2.0) * 0.1, 0.62, 0.95)
+
+func _draw_text_ill(f: Dictionary, u: float) -> void:
+	var p: Vector2 = f.p + Vector2(0, -40.0 * Animator_ease(u))
+	var a := 1.0 - maxf(0.0, (u - 0.6) / 0.4)
+	var pop := 0.6 + 0.6 * Animator_ease(minf(u * 3.0, 1.0))
+	if f.text == "COUNTER!":
+		_sprite("txt_counter", p, -0.06, pop * 0.9, a)
+		return
+	if f.text == "POW!!":
+		_sprite("txt_combo", p, -0.06, pop * 0.9, a)
+		return
+	draw_set_transform(p, -0.08, Vector2(pop, pop))
+	var col: Color = f.col
+	HudArt.text(self, f.text, Vector2(-150, 0), 54, Color(col.r * 0.6 + 0.4, col.g * 0.6 + 0.4, col.b * 0.6 + 0.4, a), HudArt.display(), Color(0.08, 0.05, 0.03, a), 10, HORIZONTAL_ALIGNMENT_CENTER, 300.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

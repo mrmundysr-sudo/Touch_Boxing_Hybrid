@@ -16,7 +16,10 @@ const PLY_NECK := Vector2(400, 420)
 
 var match_mgr: MatchManager
 var world: Node2D
-var env: EnvironmentRenderer
+var env: Node2D                 # EnvironmentRenderer (pencil) or HybridArena (illustrated): build(), cheer()
+var illustrated: bool = true
+const OPP_NECK_H := Vector2(826, 278)
+const PLY_NECK_H := Vector2(392, 476)
 var opp_view: CharacterView
 var ply_view: CharacterView
 var fx: ImpactFX
@@ -41,20 +44,27 @@ func _ready() -> void:
 	# --- world (camera-transformed)
 	world = Node2D.new()
 	add_child(world)
-	env = EnvironmentRenderer.new()
+	illustrated = GameSettings.illustrated()
+	env = HybridArena.new() if illustrated else EnvironmentRenderer.new()
 	world.add_child(env)
-	env.build()
+	env.call("build")
 	opp_view = CharacterView.new()
 	world.add_child(opp_view)
-	opp_view.setup(CharacterParams.opponent(), false, 11)
-	opp_view.position = OPP_NECK
-	opp_view.scale = Vector2.ONE * FIGHTER_SCALE
 	ply_view = CharacterView.new()
 	world.add_child(ply_view)
-	ply_view.setup(CharacterParams.player(), true, 12)
-	ply_view.opacity = 0.72
-	ply_view.position = PLY_NECK
-	ply_view.scale = Vector2.ONE * FIGHTER_SCALE
+	if illustrated:
+		opp_view.setup(CharacterParams.opponent_hybrid(), false, 11)
+		opp_view.position = OPP_NECK_H
+		ply_view.setup(CharacterParams.player_hybrid(), false, 12)
+		ply_view.position = PLY_NECK_H
+	else:
+		opp_view.setup(CharacterParams.opponent(), false, 11)
+		opp_view.position = OPP_NECK
+		opp_view.scale = Vector2.ONE * FIGHTER_SCALE
+		ply_view.setup(CharacterParams.player(), true, 12)
+		ply_view.opacity = 0.72
+		ply_view.position = PLY_NECK
+		ply_view.scale = Vector2.ONE * FIGHTER_SCALE
 	ply_view.foe = opp_view
 	opp_view.foe = ply_view
 	fx = ImpactFX.new()
@@ -78,6 +88,8 @@ func _ready() -> void:
 	paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var pm := ShaderMaterial.new()
 	pm.shader = load("res://shaders/paper_overlay.gdshader")
+	if illustrated:
+		pm.set_shader_parameter("vignette", 0.30)      # a darker frame edge; the paper tooth keeps the drawn feel
 	paper.material = pm
 	paper_layer.add_child(paper)
 	# --- HUD
@@ -87,6 +99,7 @@ func _ready() -> void:
 	hud.rematch_requested.connect(_do_rematch)
 	hud.settings_toggled.connect(func(open): _paused = open)
 	hud.settings_changed.connect(func(): audio.apply_settings())
+	hud.art_style_changed.connect(func(): get_tree().reload_current_scene())
 	# --- combat events -> presentation
 	var c := match_mgr.combat
 	c.punch_result.connect(_on_punch_result)
@@ -208,15 +221,17 @@ func _on_punch_result(info: Dictionary) -> void:
 			if info.move_type == GameAction.Type.UPPERCUT:
 				pos += Vector2(0, 40)
 			fx.impact(pos + Vector2(-dir * 20.0, 0), clampf(info.damage / 9.0, 0.5, 2.5), dir)
+			var co := pos + Vector2(0, -130)
+			co.y = maxf(co.y, 210.0)
 			if info.counter:
-				fx.callout("COUNTER!", pos + Vector2(0, -130), Color(0.72, 0.12, 0.1))
+				fx.callout("COUNTER!", co, Color(0.72, 0.12, 0.1))
 			elif info.special:
-				fx.callout("POW!!", pos + Vector2(0, -130), Color(0.72, 0.12, 0.1))
+				fx.callout("POW!!", co, Color(0.72, 0.12, 0.1))
 			camera.shake(clampf(info.damage * (0.7 if player_hit else 0.45), 1.0, 14.0), 0.18)
 			if heavy:
 				camera.kick_zoom(0.035, -dir * 0.004)
 			hud.flash(dfn, 1.0)
-			env.cheer(0.12 if att == 0 else 0.05)
+			env.call("cheer", 0.12 if att == 0 else 0.05)
 			if player_hit:
 				Haptics.pulse(int(clampf(25.0 + info.damage * 4.0, 25.0, 140.0)), clampf(0.4 + info.damage / 25.0, 0.4, 1.0))
 				if info.damage > 8.0:
@@ -236,8 +251,10 @@ func _on_punch_result(info: Dictionary) -> void:
 			var dd := dv.head_pos() + Vector2(0, 20)
 			fx.swoosh(dd, signf(float(info.side)) * -1.0)
 			if dfn == 0:
-				fx.callout("SLIP!", dv.head_pos() + Vector2(-60, -150), Color(0.2, 0.45, 0.78))
-				env.cheer(0.08)
+				var sp := dv.head_pos() + Vector2(-60, -150)
+				sp.y = maxf(sp.y, 220.0)
+				fx.callout("SLIP!", sp, Color(0.2, 0.45, 0.78))
+				env.call("cheer", 0.08)
 				Haptics.pulse(12, 0.25)
 		_:
 			audio.play("whoosh", 0.5)
@@ -249,7 +266,7 @@ func _on_defended(fid: int, kind: String, _dir: int) -> void:
 func _on_knockdown(fid: int, number: int, is_ko: bool) -> void:
 	audio.play("knockdown", 1.0)
 	audio.crowd_react("roar", 1.0)
-	env.cheer(1.0)
+	env.call("cheer", 1.0)
 	camera.shake(16.0, 0.4)
 	camera.kick_zoom(0.06)
 	var v := _view(fid)

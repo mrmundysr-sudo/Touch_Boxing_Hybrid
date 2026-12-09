@@ -69,6 +69,8 @@ var hair_wash: int = 14
 # --- illustrated (hybrid) rig. Empty = pencil renderer. Units: rig px = torso-texture px * torso_k.
 var style: String = "pencil"
 var hy: Dictionary = {}
+var fall_lean: float = 1.25                       # knockdown: torso rotation (front view) and body travel
+var fall_root: Vector2 = Vector2(150.0, 250.0)
 var block_l: Vector2 = Vector2(-50.0, -34.0)     # glove targets while blocking (relative to the neck base)
 var block_r: Vector2 = Vector2(50.0, -34.0)
 var line_w: float = 2.4
@@ -137,16 +139,18 @@ static func opponent() -> CharacterParams:
 static func opponent_hybrid() -> CharacterParams:
 	var p := opponent()
 	p.style = "hybrid"
-	p.scale = 0.92
+	p.scale = 1.06
 	p.hy = {"torso_k": 1.0, "head_k": 0.74, "head_width": 205.0, "head_anchor": Vector2(0.0, -14.0), "head_center_up": 92.0,
-		"head_follow": 0.8, "arm_k": 1.12, "glove_k": 1.0, "reach": 1.32, "shorts_k": 0.92, "shorts_dy": -10.0,
-		"leg_k": 0.95, "hip_dx": 52.0, "hip_dy": 120.0, "crouch_px": 60.0, "bow_k": 1.0, "bow_mix": 0.35, "comfort": 0.55, "pole": Vector3(0.15, 0.8, 0.45), "persp": 520.0}
+		"head_follow": 0.8, "arm_k": 1.12, "glove_k": 1.0, "reach": 1.16, "shorts_k": 0.92, "shorts_dy": -10.0,
+		"leg_k": 0.95, "hip_dx": 52.0, "hip_dy": 120.0, "crouch_px": 60.0, "bow_k": 1.0, "bow_mix": 0.35, "comfort": 0.55, "pole": Vector3(0.15, 0.8, 0.45), "persp": 900.0}
 	p.guard_l = Vector2(-56.0, 34.0)
 	p.guard_r = Vector2(60.0, 50.0)
 	p.guard_bow_l = Vector2(-46.0, 98.0)
 	p.guard_bow_r = Vector2(46.0, 94.0)
 	p.block_l = Vector2(-46.0, -64.0)
 	p.block_r = Vector2(46.0, -64.0)
+	p.fall_lean = 1.32
+	p.fall_root = Vector2(40.0, 72.0)
 	return p
 
 ## Illustrated Kid (seen from behind).
@@ -155,7 +159,7 @@ static func player_hybrid() -> CharacterParams:
 	p.style = "hybrid"
 	p.scale = 1.0
 	p.hy = {"torso_k": 1.0, "head_k": 0.74, "head_width": 170.0, "head_anchor": Vector2(0.0, -20.0), "head_center_up": 95.0,
-		"head_follow": 0.8, "arm_k": 0.78, "glove_k": 0.92, "reach": 1.30, "shorts_k": 1.25, "shorts_dy": -14.0,
+		"head_follow": 0.8, "arm_k": 0.78, "glove_k": 0.92, "reach": 1.18, "shorts_k": 1.25, "shorts_dy": -14.0,
 		"leg_k": 1.0, "hip_dx": 40.0, "hip_dy": 100.0, "crouch_px": 60.0, "bow_k": 1.0, "bow_mix": 0.35, "comfort": 0.82, "pole": Vector3(0.6, 0.7, 0.4), "persp": 520.0, "band_dy": -6.0, "knot_dx": 22.0, "knot_rot": 0.55}
 	p.guard_l = Vector2(-96.0, -100.0)
 	p.guard_r = Vector2(96.0, -100.0)

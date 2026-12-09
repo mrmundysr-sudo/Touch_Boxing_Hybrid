@@ -297,7 +297,7 @@ def build_arm(sheet, box, name, band_pred, glove_pred, scale=1.0, flip=False, el
     b_near = float(np.percentile(bproj, 3))
     # wrist sits just inside the far edge of the band (or its near edge when the glove sprite has its own cuff)
     if end_at_band_start:
-        b_far = b_near + (b_far - b_near) * 0.12
+        b_far = b_near - 3.0
     t_w = b_far - 4.0
     sel = bmask & (np.abs(proj - t_w) < 6)
     ys_, xs_ = np.where(sel) if sel.any() else np.where(bmask)

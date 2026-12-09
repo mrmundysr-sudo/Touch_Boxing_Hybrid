@@ -247,8 +247,8 @@ func update(dt: float, s: Dictionary, foe: Dictionary) -> CharacterPose:
 		var f := _fall
 		if front:
 			var away := -foe_dir                       # fall backwards, away from the opponent
-			lean += 1.25 * f * away
-			root += Vector2(away * 150.0 * f, 250.0 * f)
+			lean += P.fall_lean * f * away
+			root += Vector2(away * P.fall_root.x * f, P.fall_root.y * f)
 		else:
 			lean += 0.4 * f
 			root += Vector2(30.0 * f, 460.0 * f)

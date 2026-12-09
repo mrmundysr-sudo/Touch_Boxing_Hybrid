@@ -113,11 +113,13 @@ func _solve_h() -> void:
 		var pole := Vector3(pv.x * (-1.0 if i == 0 else 1.0), pv.y, pv.z).normalized() + Vector3(bn.x, bn.y, 0.0) * float(hy.bow_mix)
 		var dsign := 1.0 if params.front else -1.0
 		var w := g - (g - s).normalized() * gd
-		var r: Array = SkinnedStrip.ik3(s, w, l1, l2, float(hy.comfort), dsign, pole)
+		# raised gloves (blocking / high guard) sit further in front of the body: more depth, tucked elbows
+		var comfort: float = float(hy.comfort) + 0.22 * clampf((s.y - g.y) / 120.0, 0.0, 1.0)
+		var r: Array = SkinnedStrip.ik3(s, w, l1, l2, comfort, dsign, pole)
 		var e: Vector2 = r[0]
 		var dir := (g - e).normalized()
 		w = g - dir * gd
-		r = SkinnedStrip.ik3(s, w, l1, l2, float(hy.comfort), dsign, pole)
+		r = SkinnedStrip.ik3(s, w, l1, l2, comfort, dsign, pole)
 		e = r[0]
 		_wz[i] = float(r[2])
 		_el[i] = e
@@ -321,7 +323,7 @@ func _draw_arm(i: int) -> void:
 	var t := HybridAssets.tex(sd.tex)
 	var gs: float = pose.glove_scale[i]
 	var persp := 1.0 + _wz[i] / float(hy.persp)
-	SkinnedStrip.draw_limb(self, t, sd, _sh[i], _el[i], _wr[i], float(hy.arm_k), clampf(lerpf(1.0, gs, 0.6) * persp, 0.6, 1.9))
+	SkinnedStrip.draw_limb(self, t, sd, _sh[i], _el[i], _wr[i], float(hy.arm_k), clampf(lerpf(1.0, gs, 0.45) * persp, 0.7, 1.35))
 	# glove: cuff -> centre direction aligned with the forearm
 	var gp := _glove_part(i)
 	var gt := HybridAssets.tex(HybridAssets.part(gp).tex)
@@ -399,3 +401,25 @@ func _draw_sweat() -> void:
 		draw_colored_polygon(Pencil.ellipse(p, r, r * 1.5, 0.0, 10), Color(0.85, 0.92, 1.0, a * 0.6))
 		draw_arc(p, r * 1.2, 0.0, TAU, 12, Color(0.25, 0.22, 0.2, a * 0.7), 1.2, true)
 		draw_circle(p + Vector2(-r * 0.3, -r * 0.5), r * 0.35, Color(1, 1, 1, a))
+
+## Motion smear behind a fast-moving glove (replaces the pencil renderer's graphite trail): a short tapered
+## translucent wedge from the glove back along its path, only while the glove is really travelling.
+func _update_trail() -> void:
+	for i in 2:
+		var t: Array = _trail[i]
+		t.push_front(_gl[i])
+		if t.size() > 4:
+			t.pop_back()
+		if t.size() < 3:
+			continue
+		var v: Vector2 = t[0] - t[2]
+		var speed := v.length()
+		if speed < 80.0:
+			continue
+		var a := clampf((speed - 80.0) / 220.0, 0.0, 0.32)
+		var dir := v / speed
+		var nr := Vector2(-dir.y, dir.x)
+		var r := 46.0 * float(_P().glove_k) * pose.glove_scale[i]
+		var tail: Vector2 = t[0] - dir * minf(speed * 1.4, 160.0)
+		var poly := PackedVector2Array([t[0] + nr * r, t[0] - nr * r, tail])
+		draw_polygon(poly, PackedColorArray([Color(1.0, 0.95, 0.85, a), Color(1.0, 0.95, 0.85, a), Color(1.0, 0.95, 0.85, 0.0)]))

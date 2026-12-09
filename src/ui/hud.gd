@@ -6,6 +6,7 @@ extends CanvasLayer
 signal rematch_requested
 signal settings_toggled(open: bool)
 signal settings_changed
+signal art_style_changed
 
 var _mm: MatchManager
 var _views: Array = [null, null]
@@ -26,6 +27,8 @@ var _rematch_rect := Rect2()
 var _gear_rect := Rect2()
 var _resume_rect := Rect2()
 var _haptic_rect := Rect2()
+var _blood_rect := Rect2()
+var _art_rect := Rect2()
 var _slider_rects: Dictionary = {}
 var special_flash: float = 0.0
 var _flash: Array[float] = [0.0, 0.0]
@@ -142,6 +145,15 @@ func _settings_press(pos: Vector2) -> void:
 	if _haptic_rect.has_point(pos):
 		GameSettings.haptics = not GameSettings.haptics
 		settings_changed.emit()
+		return
+	if _blood_rect.has_point(pos):
+		GameSettings.blood_full = not GameSettings.blood_full
+		settings_changed.emit()
+		return
+	if _art_rect.has_point(pos):
+		GameSettings.art_style = "pencil" if GameSettings.illustrated() else "illustrated"
+		GameSettings.save_settings()
+		art_style_changed.emit()
 		return
 	for k in _slider_rects:
 		if (_slider_rects[k] as Rect2).grow(18.0).has_point(pos):
@@ -272,6 +284,9 @@ func _slab(c: Control, r: Rect2, tilt: float = 0.0) -> void:
 func _paint(c: Control) -> void:
 	if _mm == null:
 		return
+	if GameSettings.illustrated():
+		_paint_ill(c)
+		return
 	var vs := get_viewport().get_visible_rect().size
 	var f0 := _mm.combat.fighters[0]
 	var f1 := _mm.combat.fighters[1]
@@ -385,32 +400,133 @@ func _paint_result(c: Control, vs: Vector2) -> void:
 	_text(c, "tap REMATCH  •  or press R", Vector2(cx - 250.0, 572.0), 22, Color(0.97, 0.94, 0.86), Color(0.1, 0.1, 0.12, 0.7), HORIZONTAL_ALIGNMENT_CENTER, 500.0)
 
 func _paint_settings(c: Control, vs: Vector2) -> void:
-	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.1, 0.1, 0.12, 0.5))
-	var box := Rect2(vs.x * 0.5 - 300.0, 120.0, 600.0, 440.0)
-	var pts := PackedVector2Array([box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)])
-	c.draw_colored_polygon(pts, Color(0.97, 0.95, 0.89, 0.98))
-	Pencil.outline(c, pts, 5.0, 3.1, 1.4)
-	_text(c, "PAUSED", Vector2(box.position.x, box.position.y + 64.0), 56, Color(0.1, 0.1, 0.12), Color(0, 0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER, box.size.x)
+	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.03, 0.02, 0.02, 0.62))
+	var box := Rect2(vs.x * 0.5 - 320.0, vs.y * 0.5 - 300.0, 640.0, 600.0)
+	HudArt.box(c, box, Color(0.16, 0.11, 0.08, 0.97), HudArt.BRONZE, 4, 18)
+	HudArt.text(c, "PAUSED", Vector2(box.position.x, box.position.y + 70.0), 64, HudArt.CREAM, HudArt.display(), HudArt.INK, 10, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, Color(0.55, 0.08, 0.04, 0.9))
 	var rows := [["sfx", "SOUND FX", GameSettings.sfx], ["crowd", "CROWD", GameSettings.crowd]]
-	var y := box.position.y + 130.0
+	var y := box.position.y + 140.0
+	var lx := box.position.x + 44.0
 	for row in rows:
-		_text(c, row[1], Vector2(box.position.x + 40.0, y + 8.0), 28, Color(0.1, 0.1, 0.12), Color(0, 0, 0, 0))
-		var tr := Rect2(box.position.x + 250.0, y - 12.0, 300.0, 24.0)
+		HudArt.text(c, row[1], Vector2(lx, y + 10.0), 28, HudArt.CREAM, HudArt.ui(true), HudArt.INK, 4)
+		var tr := Rect2(box.position.x + 270.0, y - 10.0, 300.0, 20.0)
 		_slider_rects[row[0]] = tr
-		c.draw_rect(tr, Color(0.85, 0.82, 0.74))
-		c.draw_rect(Rect2(tr.position, Vector2(tr.size.x * float(row[2]), tr.size.y)), Color(0.28, 0.5, 0.75, 0.8))
-		_hatch_rect(c, Rect2(tr.position, Vector2(tr.size.x * float(row[2]), tr.size.y)), Color(0.15, 0.3, 0.5, 0.9), 6.0, 2.0)
-		Pencil.outline(c, PackedVector2Array([tr.position, Vector2(tr.end.x, tr.position.y), tr.end, Vector2(tr.position.x, tr.end.y)]), 3.0, 4.2, 1.0)
-		c.draw_circle(Vector2(tr.position.x + tr.size.x * float(row[2]), tr.get_center().y), 18.0, Color(0.97, 0.95, 0.89))
-		c.draw_arc(Vector2(tr.position.x + tr.size.x * float(row[2]), tr.get_center().y), 18.0, 0.0, TAU, 20, Color(0.1, 0.1, 0.12), 3.5, true)
-		y += 80.0
-	_text(c, "HAPTICS", Vector2(box.position.x + 40.0, y + 8.0), 28, Color(0.1, 0.1, 0.12), Color(0, 0, 0, 0))
-	_haptic_rect = Rect2(box.position.x + 250.0, y - 24.0, 130.0, 48.0)
-	var on := GameSettings.haptics
-	c.draw_rect(_haptic_rect, Color(0.3, 0.6, 0.25, 0.8) if on else Color(0.8, 0.77, 0.7))
-	Pencil.outline(c, PackedVector2Array([_haptic_rect.position, Vector2(_haptic_rect.end.x, _haptic_rect.position.y), _haptic_rect.end, Vector2(_haptic_rect.position.x, _haptic_rect.end.y)]), 3.0, 5.2, 1.0)
-	_text(c, "ON" if on else "OFF", _haptic_rect.position + Vector2(0, 36.0), 30, Color(0.1, 0.1, 0.12), Color(0, 0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER, _haptic_rect.size.x)
-	_resume_rect = Rect2(box.position.x + 150.0, box.end.y - 100.0, 300.0, 70.0)
-	c.draw_rect(_resume_rect, Color(0.92, 0.88, 0.8))
-	Pencil.outline(c, PackedVector2Array([_resume_rect.position, Vector2(_resume_rect.end.x, _resume_rect.position.y), _resume_rect.end, Vector2(_resume_rect.position.x, _resume_rect.end.y)]), 4.0, 6.0, 1.2)
-	_text(c, "RESUME", _resume_rect.position + Vector2(0, 50.0), 40, Color(0.1, 0.1, 0.12), Color(0, 0, 0, 0), HORIZONTAL_ALIGNMENT_CENTER, _resume_rect.size.x)
+		HudArt.meter(c, tr, float(row[2]), float(row[2]), false, Color(0.86, 0.62, 0.22), 0.0, false)
+		var kp := Vector2(tr.position.x + tr.size.x * float(row[2]), tr.get_center().y)
+		c.draw_circle(kp, 19.0, HudArt.BRONZE_D)
+		c.draw_circle(kp, 16.0, HudArt.CREAM)
+		y += 72.0
+	var toggles := [["HAPTICS", GameSettings.haptics, "ON", "OFF", "_haptic_rect"],
+		["BLOOD", GameSettings.blood_full, "FULL", "REDUCED", "_blood_rect"],
+		["ART STYLE", GameSettings.illustrated(), "ILLUSTRATED", "PENCIL", "_art_rect"]]
+	for tg in toggles:
+		HudArt.text(c, tg[0], Vector2(lx, y + 10.0), 28, HudArt.CREAM, HudArt.ui(true), HudArt.INK, 4)
+		var r := Rect2(box.position.x + 270.0, y - 22.0, 220.0, 46.0)
+		set(tg[4], r)
+		HudArt.toggle(c, r, tg[1], tg[2], tg[3])
+		y += 66.0
+	HudArt.text(c, "art style restarts the fight", Vector2(box.position.x + 270.0, y - 28.0), 15, Color(0.85, 0.78, 0.65), HudArt.ui(), Color(0, 0, 0, 0), 0)
+	_resume_rect = Rect2(box.position.x + 170.0, box.end.y - 96.0, 300.0, 72.0)
+	HudArt.button(c, _resume_rect, "RESUME", 44, Color(0.62, 0.14, 0.10))
+
+# ------------------------------------------------------------------ illustrated skin
+
+func _paint_ill(c: Control) -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var margin := 18.0
+	var pw := 128.0
+	for fid in 2:
+		var f := _mm.combat.fighters[fid]
+		var v: CharacterView = _views[fid]
+		var left := fid == 0
+		var pr := Rect2(margin if left else vs.x - margin - pw, 14.0, pw, pw)
+		if v != null:
+			HudArt.portrait(c, pr, fid, HudArt.portrait_expr(fid, f, v, _flash[fid]), _flash[fid], _t)
+		var bw := minf(380.0, vs.x * 0.5 - pw - margin - 150.0)
+		var bx := pr.end.x + 20.0 if left else pr.position.x - 20.0 - bw
+		var name := "THE KID" if left else "BRUNO BLADE"
+		HudArt.text(c, name, Vector2(bx, 38.0), 34, HudArt.CREAM, HudArt.display(), HudArt.INK, 8, HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_RIGHT, bw)
+		HudArt.meter(c, Rect2(bx, 46.0, bw, 24.0), _disp_health[fid], _trail_health[fid], not left, HudArt.ramp(_disp_health[fid]), _flash[fid], true)
+		var sw := bw * 0.66
+		var sx := bx if left else bx + bw - sw
+		HudArt.meter(c, Rect2(sx, 80.0, sw, 12.0), _disp_stam[fid], _disp_stam[fid], not left, Color(0.30, 0.58, 0.92), 0.0, false)
+		HudArt.text(c, "STAMINA", Vector2(sx + sw + 10.0 if left else sx - 92.0, 93.0), 17, Color(0.85, 0.9, 1.0), HudArt.ui(true), HudArt.INK, 4, HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_RIGHT, 82.0)
+		var kd := f.knockdowns
+		for k in kd:
+			var px := (sx + sw + 110.0 + float(k) * 24.0) if left else (sx - 110.0 - float(k) * 24.0)
+			HudArt.knock_pip(c, Vector2(px, 87.0))
+		if left:
+			var sp := clampf(f.special / 100.0, 0.0, 1.0)
+			var ready := sp >= 0.999
+			var srr := Rect2(bx, 104.0, bw * 0.5, 10.0)
+			HudArt.meter(c, srr, sp, sp, false, Color(1.0, 0.72, 0.12), 0.0 if not ready else 0.25 + 0.25 * sin(_t * 9.0), false)
+			if ready:
+				var pulse := 1.0 + 0.08 * sin(_t * 9.0)
+				c.draw_set_transform(Vector2(srr.end.x + 70.0, 113.0), -0.06, Vector2(pulse, pulse))
+				HudArt.text(c, "SPECIAL!", Vector2(-60, 6), 30, Color(1.0, 0.8, 0.2), HudArt.display(), HudArt.INK, 7, HORIZONTAL_ALIGNMENT_CENTER, 120.0)
+				c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# ---- clock plaque
+	var cx := vs.x * 0.5
+	var slab := Rect2(cx - 88.0, 10.0, 176.0, 98.0)
+	HudArt.box(c, slab, Color(0.14, 0.09, 0.06, 0.95), HudArt.BRONZE, 4, 14)
+	HudArt.text(c, "ROUND %d" % _mm.round_no, Vector2(slab.position.x, 40.0), 24, Color(0.95, 0.82, 0.55), HudArt.ui(true), HudArt.INK, 0, HORIZONTAL_ALIGNMENT_CENTER, slab.size.x)
+	var secs := int(ceilf(_mm.clock))
+	var low := secs <= 10 and _mm.state == MatchManager.State.FIGHT
+	HudArt.text(c, "%d:%02d" % [secs / 60, secs % 60], Vector2(slab.position.x, 98.0), 58, Color(1.0, 0.45, 0.3) if low else HudArt.CREAM, HudArt.display(), HudArt.INK, 6, HORIZONTAL_ALIGNMENT_CENTER, slab.size.x)
+	# ---- pause button
+	_gear_rect = Rect2(cx - 26.0, 116.0, 52.0, 44.0)
+	var gc := _gear_rect.get_center()
+	c.draw_circle(gc, 21.0, HudArt.BRONZE_D)
+	c.draw_circle(gc, 18.0, Color(0.16, 0.11, 0.08, 0.95))
+	c.draw_rect(Rect2(gc + Vector2(-8, -9), Vector2(5, 18)), HudArt.CREAM)
+	c.draw_rect(Rect2(gc + Vector2(3, -9), Vector2(5, 18)), HudArt.CREAM)
+	# ---- banner / count
+	if not _banner.is_empty():
+		var u: float = _banner.t / _banner.dur
+		var pop := 1.0 + 0.35 * pow(maxf(0.0, 1.0 - _banner.t * 5.0), 2.0)
+		var a := 1.0 - maxf(0.0, (u - 0.75) / 0.25)
+		var by := vs.y * (0.24 if _mm.state == MatchManager.State.COUNT else 0.42)
+		HudArt.banner(c, _banner.main, Vector2(cx, by), pop * (0.8 if _mm.state == MatchManager.State.COUNT else 1.0), a)
+	if _count > 0 and _mm.state == MatchManager.State.COUNT:
+		var s := 1.0 + 0.5 * _count_pulse
+		c.draw_set_transform(Vector2(cx, vs.y * 0.50), -0.05, Vector2(s, s))
+		HudArt.text(c, str(_count), Vector2(-100, 60), 180, Color(1.0, 0.82, 0.25), HudArt.display(), HudArt.INK, 16, HORIZONTAL_ALIGNMENT_CENTER, 200.0, Color(0.55, 0.08, 0.04, 0.9))
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var who := "GET UP!" if _count_fid == 0 else "COUNTING..."
+		HudArt.text(c, who, Vector2(cx - 300.0, vs.y * 0.50 + 130.0), 34, HudArt.CREAM, HudArt.display(), HudArt.INK, 8, HORIZONTAL_ALIGNMENT_CENTER, 600.0)
+	if not _result.is_empty():
+		_paint_result_ill(c, vs)
+	if _settings_open:
+		_paint_settings(c, vs)
+
+func _paint_result_ill(c: Control, vs: Vector2) -> void:
+	var u := clampf(_result_t / 0.5, 0.0, 1.0)
+	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.03, 0.02, 0.02, 0.62 * u))
+	var w: int = _result.get("winner", -1)
+	var title := "YOU WIN!" if w == 0 else ("YOU LOSE" if w == 1 else "DRAW")
+	var method: String = _result.get("method", "")
+	var sub := ""
+	match method:
+		"KO": sub = "K.O. in round %d" % int(_result.get("round", 1))
+		"DECISION": sub = "Won on points" if w == 0 else "Lost on points"
+		"DRAW": sub = "A dead heat"
+	var cx := vs.x * 0.5
+	# winner / loser portraits
+	var ps := 180.0
+	for fid in 2:
+		var won := w == fid
+		var expr := ("confident" if won else ("exhausted" if GameSettings.blood_full else "injured")) if fid == 0 else ("angry" if won else ("hurt" if GameSettings.blood_full else "stunned"))
+		var r := Rect2(cx - 330.0 - ps * 0.5 if fid == 0 else cx + 330.0 - ps * 0.5, vs.y * 0.5 - 170.0, ps, ps)
+		var k := 1.0 + (0.06 * sin(_t * 3.0) if won else 0.0)
+		c.draw_set_transform(r.get_center(), 0.0, Vector2(k, k))
+		HudArt.portrait(c, Rect2(-r.size * 0.5, r.size), fid, expr, 0.0, _t)
+		c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var pop := 1.0 + 0.3 * pow(maxf(0.0, 1.0 - _result_t * 3.0), 2.0)
+	c.draw_set_transform(Vector2(cx, vs.y * 0.5 - 120.0), -0.03, Vector2(pop, pop))
+	var col := Color(1.0, 0.80, 0.22) if w == 0 else Color(0.95, 0.25, 0.14)
+	HudArt.text(c, title, Vector2(-420, 40), 120, col, HudArt.display(), HudArt.INK, 14, HORIZONTAL_ALIGNMENT_CENTER, 840.0, Color(0.55, 0.08, 0.04, 0.9))
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	HudArt.text(c, sub, Vector2(cx - 300.0, vs.y * 0.5 + 10.0), 38, HudArt.CREAM, HudArt.ui(true), HudArt.INK, 6, HORIZONTAL_ALIGNMENT_CENTER, 600.0)
+	_rematch_rect = Rect2(cx - 190.0, vs.y * 0.5 + 60.0, 380.0, 104.0)
+	HudArt.button(c, _rematch_rect, "REMATCH", 64, Color(0.62, 0.14, 0.10), 1.0 + 0.04 * sin(_t * 5.0))
+	HudArt.text(c, "tap REMATCH  •  or press R", Vector2(cx - 250.0, _rematch_rect.end.y + 40.0), 22, Color(0.9, 0.84, 0.7), HudArt.ui(), HudArt.INK, 4, HORIZONTAL_ALIGNMENT_CENTER, 500.0)
