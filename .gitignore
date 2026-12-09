@@ -1,5 +1,6 @@
 .godot/
 *.import
+!assets/**/*.import
 export_presets.cfg.bak
 *.keystore
 *.translation

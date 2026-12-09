@@ -124,7 +124,7 @@ func _draw_glove(c: Control, center: Vector2, r: float, side: float, a: float, p
 
 ## Illustrated skin: the Kid's own glove art inside a bronze ring, readable over the painted arena.
 func _paint_ill(c: Control) -> void:
-	var vs := c.size
+	var vs := c.get_viewport().get_visible_rect().size
 	for g in [-1, 1]:
 		var center: Vector2 = recognizer.left_center if g == -1 else recognizer.right_center
 		var pr: float = _pressed[g]

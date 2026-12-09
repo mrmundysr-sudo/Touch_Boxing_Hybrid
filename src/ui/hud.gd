@@ -7,6 +7,8 @@ signal rematch_requested
 signal settings_toggled(open: bool)
 signal settings_changed
 signal art_style_changed
+signal title_dismissed
+var title_open: bool = false
 
 var _mm: MatchManager
 var _views: Array = [null, null]
@@ -80,7 +82,7 @@ func flash(fid: int, amount: float = 1.0) -> void:
 	_flash[fid] = amount
 
 func is_modal() -> bool:
-	return _settings_open or not _result.is_empty()
+	return _settings_open or not _result.is_empty() or title_open
 
 func _process(dt: float) -> void:
 	_t += dt
@@ -119,6 +121,10 @@ func _input(event: InputEvent) -> void:
 		pos = (event as InputEventScreenDrag).position
 		drag = true
 	else:
+		return
+	if down and title_open:
+		title_open = false
+		title_dismissed.emit()
 		return
 	if down:
 		if _settings_open:
@@ -284,6 +290,9 @@ func _slab(c: Control, r: Rect2, tilt: float = 0.0) -> void:
 func _paint(c: Control) -> void:
 	if _mm == null:
 		return
+	if title_open:
+		_paint_title(c)
+		return
 	if GameSettings.illustrated():
 		_paint_ill(c)
 		return
@@ -428,6 +437,7 @@ func _paint_settings(c: Control, vs: Vector2) -> void:
 	HudArt.text(c, "art style restarts the fight", Vector2(box.position.x + 270.0, y - 28.0), 15, Color(0.85, 0.78, 0.65), HudArt.ui(), Color(0, 0, 0, 0), 0)
 	_resume_rect = Rect2(box.position.x + 170.0, box.end.y - 96.0, 300.0, 72.0)
 	HudArt.button(c, _resume_rect, "RESUME", 44, Color(0.62, 0.14, 0.10))
+	HudArt.text(c, "build " + BuildInfo.COMMIT, Vector2(box.end.x - 200.0, box.end.y - 12.0), 14, Color(0.75, 0.68, 0.55, 0.8), HudArt.ui(), Color(0, 0, 0, 0), 0, HORIZONTAL_ALIGNMENT_RIGHT, 186.0)
 
 # ------------------------------------------------------------------ illustrated skin
 
@@ -530,3 +540,25 @@ func _paint_result_ill(c: Control, vs: Vector2) -> void:
 	_rematch_rect = Rect2(cx - 190.0, vs.y * 0.5 + 60.0, 380.0, 104.0)
 	HudArt.button(c, _rematch_rect, "REMATCH", 64, Color(0.62, 0.14, 0.10), 1.0 + 0.04 * sin(_t * 5.0))
 	HudArt.text(c, "tap REMATCH  •  or press R", Vector2(cx - 250.0, _rematch_rect.end.y + 40.0), 22, Color(0.9, 0.84, 0.7), HudArt.ui(), HudArt.INK, 4, HORIZONTAL_ALIGNMENT_CENTER, 500.0)
+
+# ------------------------------------------------------------------ title card
+
+func _paint_title(c: Control) -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var cx := vs.x * 0.5
+	c.draw_rect(Rect2(Vector2.ZERO, vs), Color(0.03, 0.02, 0.02, 0.55))
+	# fighters' cards either side of the logo
+	var ps := minf(230.0, vs.y * 0.34)
+	for fid in 2:
+		var bob := sin(_t * 2.0 + float(fid) * 1.7) * 4.0
+		var r := Rect2(cx + (-1.0 if fid == 0 else 1.0) * (ps * 0.5 + 250.0) - ps * 0.5, vs.y * 0.5 - ps * 0.5 + 30.0 + bob, ps, ps)
+		HudArt.portrait(c, r, fid, "focused" if fid == 0 else "angry", 0.0, _t)
+		HudArt.text(c, "THE KID" if fid == 0 else "BRUNO BLADE", Vector2(r.position.x - 40.0, r.end.y + 44.0), 34, HudArt.CREAM, HudArt.display(), HudArt.INK, 8, HORIZONTAL_ALIGNMENT_CENTER, r.size.x + 80.0)
+	var pop := 1.0 + 0.02 * sin(_t * 3.0)
+	c.draw_set_transform(Vector2(cx, vs.y * 0.22), -0.04, Vector2(pop, pop))
+	HudArt.text(c, "TOUCH BOXING", Vector2(-500, 40), 120, Color(1.0, 0.80, 0.22), HudArt.display(), HudArt.INK, 16, HORIZONTAL_ALIGNMENT_CENTER, 1000.0, Color(0.55, 0.08, 0.04, 0.95))
+	c.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	HudArt.text(c, "VS", Vector2(cx - 100.0, vs.y * 0.5 + 60.0), 96, Color(0.95, 0.25, 0.14), HudArt.display(), HudArt.INK, 14, HORIZONTAL_ALIGNMENT_CENTER, 200.0)
+	var a := 0.55 + 0.45 * absf(sin(_t * 2.4))
+	HudArt.text(c, "TAP TO FIGHT", Vector2(cx - 300.0, vs.y * 0.86), 48, Color(1, 0.95, 0.85, a), HudArt.display(), Color(0.08, 0.05, 0.03, a), 10, HORIZONTAL_ALIGNMENT_CENTER, 600.0)
+	HudArt.text(c, "Mundy Morning Studios", Vector2(cx - 300.0, vs.y - 18.0), 18, Color(0.9, 0.82, 0.66, 0.8), HudArt.ui(), HudArt.INK, 4, HORIZONTAL_ALIGNMENT_CENTER, 600.0)

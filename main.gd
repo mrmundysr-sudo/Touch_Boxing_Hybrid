@@ -36,6 +36,10 @@ var _paused: bool = false
 var _frame_ms_accum: float = 0.0
 var _frames: int = 0
 var _fast_forward: int = 1
+var _shots: Array = []
+var _title: bool = false
+static var _skip_title: bool = false
+var _frame_no: int = 0
 
 func _ready() -> void:
 	GameSettings.load_settings()
@@ -99,7 +103,8 @@ func _ready() -> void:
 	hud.rematch_requested.connect(_do_rematch)
 	hud.settings_toggled.connect(func(open): _paused = open)
 	hud.settings_changed.connect(func(): audio.apply_settings())
-	hud.art_style_changed.connect(func(): get_tree().reload_current_scene())
+	hud.art_style_changed.connect(func(): _skip_title = true; get_tree().reload_current_scene())
+	hud.title_dismissed.connect(func(): _title = false)
 	# --- combat events -> presentation
 	var c := match_mgr.combat
 	c.punch_result.connect(_on_punch_result)
@@ -118,6 +123,16 @@ func _ready() -> void:
 			debug_bot = bots.Skilled.new(match_mgr.combat, 0.3, 4, 0.1)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
+	# title card first (skipped for automated runs; art-style switches restart straight into the fight)
+	_title = (debug_bot == null and DisplayServer.get_name() != "headless" and not _skip_title) or OS.get_environment("TB_TITLE") == "1"
+	_skip_title = false
+	hud.title_open = _title
+	# dev/validation only: TB_WIN=2400x1080 resizes the window, TB_SHOTS="60,240" saves viewport PNGs to TB_SHOT_DIR
+	if OS.get_environment("TB_WIN") != "":
+		var wh := OS.get_environment("TB_WIN").split("x")
+		get_window().size = Vector2i(int(wh[0]), int(wh[1]))
+	for f in OS.get_environment("TB_SHOTS").split(",", false):
+		_shots.append(int(f))
 
 func _layout() -> void:
 	pass
@@ -129,6 +144,11 @@ func _stage_offset() -> Vector2:
 # ------------------------------------------------------------------ input routing
 
 func _on_action(a: Dictionary) -> void:
+	if _title:
+		if a.type == GameAction.Type.REMATCH:
+			_title = false
+			hud.title_open = false
+		return
 	if a.type == GameAction.Type.REMATCH:
 		if match_mgr.state == MatchManager.State.RESULT:
 			_do_rematch()
@@ -155,6 +175,10 @@ func _do_rematch() -> void:
 # ------------------------------------------------------------------ frame
 
 func _process(real_dt: float) -> void:
+	_frame_no += 1
+	if _shots.has(_frame_no):
+		var img := get_viewport().get_texture().get_image()
+		img.save_png(OS.get_environment("TB_SHOT_DIR").path_join("shot_%05d.png" % _frame_no))
 	var dt := minf(real_dt, 0.05)
 	_real_time += real_dt
 	Pencil.set_time(_real_time)
@@ -162,7 +186,7 @@ func _process(real_dt: float) -> void:
 	if _real_time > _slow_until:
 		_timescale = move_toward(_timescale, 1.0, real_dt * 1.2)
 	var sdt := dt * _timescale
-	if not _paused:
+	if not _paused and not _title:
 		for _i in _fast_forward:                        # dev/validation only (TB_SPEED); 1 in normal play
 			if debug_bot != null:
 				debug_bot.update(sdt)

@@ -174,6 +174,7 @@ func _draw() -> void:
 		_draw_h_lower()
 		_draw_torso()
 		_draw_head_front()
+		_draw_telegraph()          # behind the gloves, so it frames them instead of covering them
 		for i in 2:
 			_draw_arm(i)
 	else:
@@ -423,3 +424,24 @@ func _update_trail() -> void:
 		var tail: Vector2 = t[0] - dir * minf(speed * 1.4, 160.0)
 		var poly := PackedVector2Array([t[0] + nr * r, t[0] - nr * r, tail])
 		draw_polygon(poly, PackedColorArray([Color(1.0, 0.95, 0.85, a), Color(1.0, 0.95, 0.85, a), Color(1.0, 0.95, 0.85, 0.0)]))
+
+## Attack tell (presentation only, combat timing untouched): while Bruno winds up, a warm glow builds behind
+## the punching glove; the haymaker glows red and flashes a "!" over his head. Reads at a glance on a phone.
+func _draw_telegraph() -> void:
+	if snap.get("act", -1) != A.PUNCH or int(snap.get("phase", -1)) != Fighter.Phase.START:
+		return
+	var dur: Array = snap.dur
+	var u := clampf(float(snap.t) / maxf(float(dur[0]), 0.001), 0.0, 1.0)
+	var hi := 0 if int(snap.side) < 0 else 1
+	var special := int(snap.move_type) == GameAction.Type.SPECIAL
+	var col := Color(1.0, 0.25, 0.12) if special else Color(1.0, 0.78, 0.35)
+	var p: Vector2 = _gl[hi]
+	var r := 70.0 * float(_P().glove_k) * (0.6 + 0.6 * u)
+	var a := (0.18 + 0.32 * u) * (1.0 if special else 0.75)
+	for k in 4:
+		draw_circle(p, r * (1.0 - 0.2 * float(k)), Color(col.r, col.g, col.b, a * (0.25 + 0.2 * float(k))))
+	if special:
+		var ex := HybridAssets.fx_tex("excl")
+		if ex != null:
+			var s := 0.55 + 0.15 * sin(time * 30.0)
+			HybridAssets.draw_pivoted(self, ex, Vector2(ex.get_width(), ex.get_height()) * 0.5, _head + Vector2(0, -150), 0.1 * sin(time * 20.0), Vector2(s, s))
