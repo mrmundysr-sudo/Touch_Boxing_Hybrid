@@ -1,12 +1,19 @@
 # Known limitations
 
-- **Never run on a physical device.** The APK is built, signed and its manifest inspected, but touch feel, frame
-  rate, haptics and audio on real Android hardware are untested. Rendering was checked only through software GL
-  under Xvfb (screenshots viewed), so no mobile performance figure exists.
-- iOS not built.
-- Touch gestures are validated by unit tests on the recognizer, not by real fingers; thresholds are provisional.
-- Audio is synthesized and tested only for generation, not listened to.
-- Visual polish: the knockdown count numeral overlaps the "KNOCKDOWN" banner, the falling opponent partly leaves
-  the frame, trunk/leg shading is still blocky. The result/rematch screen and round-break flow were not viewed in a screenshot.
-- Balance is tuned against scripted bots (skilled bot wins ~9/10; masher and turtle lose), not human players.
-- Debug-signed APK only; the app icon is a placeholder.
+- **Not tested on a physical device.** Everything was validated on desktop Linux: headless unit/regression tests,
+  bot-played full fights, screenshots under software OpenGL (llvmpipe/Xvfb) at 16:9, 20:9, 16:10 and 4:3, and
+  APK build + signature/manifest verification in GitHub Actions. Touch latency, frame pacing, haptics and audio on
+  real Android hardware are unmeasured. iOS is not built.
+- The concept sheets are AI-style illustrations at modest resolution; on large phones the fighters are drawn at
+  roughly 1.5-2x their source size, so fine detail is softer than in the source sheets.
+- Bruno's arms are rigged from a single drawn arm per side. Extreme poses (high block, haymaker) foreshorten
+  convincingly but are still a 2D approximation; some elbow stretch (bounded to <25%) is visible in fast frames.
+- The Kid is seen only from behind: no rear-view expressions exist in the art, so his face appears only in the
+  HUD portrait; his body damage is bruise overlays on the back.
+- Crowd animation is a displacement field over the painting (sway / surge), not individually animated
+  spectators; the crowd sheet's reaction frames and signs are not used.
+- When the player is knocked down he drops out of frame (first-person framing), as in the original.
+- Audio is the original procedural set (no new sounds); haptics unchanged.
+- The HUD mockup's on-screen buttons/joystick were treated as styling only; controls remain the original gesture
+  scheme (tap / swipe / hold).
+- Debug-signed APK only (dedicated debug keystore stored as a GitHub Actions secret).

@@ -21,3 +21,15 @@
 Combat is a fixed-step phase machine (start / active / recover). Defence rules: duck beats jabs and hooks,
 dodge (away from the punching glove) beats jabs, uppercuts and haymakers, hooks are beaten only by ducking.
 Punches differ in startup, reach, damage, stamina cost and recovery (`MoveSet`).
+
+## Hybrid (illustrated) layer
+| Module | Path | Interface |
+|---|---|---|
+| Rig manifest | `src/hybrid/hybrid_manifest.gd` (generated) | measured pivots, limb centre lines, heads, fx, arena |
+| Assets | `src/hybrid/hybrid_assets.gd` | texture cache + typed accessors |
+| Mesh deformation | `src/hybrid/skinned_strip.gd` | `draw_limb` (LBS), `draw_grid`, `ik3`, `ik2` |
+| Fighter | `src/hybrid/hybrid_renderer.gd` | extends `CharacterRenderer`; same pose/condition inputs; `hit()`, `snap` |
+| Arena | `src/hybrid/hybrid_arena.gd` | drop-in for `EnvironmentRenderer` (`build`, `cheer`) |
+| HUD skin | `src/ui/hud_art.gd` | portraits, meters, banners, buttons |
+`CharacterView` picks `HybridRenderer` when `CharacterParams.style == "hybrid"`; `main.gd` picks the arena and
+params from `GameSettings.art_style`. Combat, AI, match flow and input are shared and unchanged.

@@ -1,23 +1,27 @@
-# Build and run
+# Build, test and release
 
-Requirements: Godot 4.3 (stable) with Android export templates; JDK 17+; Android SDK build-tools 34 + platform 34.
+## CI (authoritative)
+`.github/workflows/android.yml` runs on every push to `main`: installs Godot 4.7.2 + Android templates
+(cached), stamps the commit into `src/build_info.gd` (shown in the pause menu), imports, runs
+`tests/run_tests.gd`, runs `tools/smoke_run.sh` (full fights in both art styles), exports the debug APK, verifies
+the signature and manifest, uploads the artifact, and publishes a pre-release `hybrid-<sha7>` whose notes carry
+the commit and the APK's sha256. Signing uses the `ANDROID_DEBUG_KEYSTORE_B64` secret so successive builds can
+be installed over each other.
 
+## Local
 ```bash
-godot --headless --import                       # refresh class cache
-godot --path .                                  # run on desktop (keyboard or mouse-as-touch)
-godot --headless --audio-driver Dummy --path . -s tests/run_tests.gd            # tests
-godot --headless --audio-driver Dummy --path . -s tests/run_tests.gd -- --write-report   # writes docs/TEST_RESULTS.md
+godot --headless --import
+godot --headless --audio-driver Dummy --path . -s tests/run_tests.gd [-- --write-report]
+tools/smoke_run.sh godot
+GODOT_ANDROID_KEYSTORE_DEBUG_PATH=... GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey \
+GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android godot --headless --export-debug Android build/TouchBoxingHybrid.apk
 ```
+Package `studio.mundymorning.touchboxing.hybrid` (installs alongside the original), version 0.2.0-hybrid,
+arm64-v8a, GL Compatibility (also the path for a future iOS export).
 
-Android: set the SDK path in Godot's editor settings (`export/android/android_sdk_path`) and keep a debug keystore, then
-
+## Regenerating the art
 ```bash
-mkdir -p build && godot --headless --path . --export-debug Android build/TouchBoxing.apk
-adb install -r build/TouchBoxing.apk
+python3 tools/art/build_hybrid_assets.py <extracted Touch_Boxing_Hybrid_Asset_Pack_v1 dir> [--debug <dir>]
 ```
-
-`export_presets.cfg` builds without Gradle, arm64-v8a only, landscape, VIBRATE permission only, debug-signed.
-Package id `studio.mundymorning.touchboxing`, version 0.1.0-poc.
-
-Dev switches (environment variables, validation only): `TB_BOT=skilled` lets a scripted bot play for you,
-`TB_SPEED=n` fast-forwards the simulation n steps per frame.
+Needs numpy, scipy, scikit-image, pillow. Reassemble the pack from `.touch-uploads/<sha256>/*` (concatenate the
+chunks in order; sha256 is in the `.touchmanifest`).

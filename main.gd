@@ -205,6 +205,8 @@ func _process(real_dt: float) -> void:
 	_frame_no += 1
 	if OS.get_environment("TB_PERF") == "1":
 		_perf_probe(real_dt)
+	if OS.get_environment("TB_PAUSE_AT") != "" and _frame_no == int(OS.get_environment("TB_PAUSE_AT")):
+		hud.set_settings_open(true)          # dev/validation only: screenshot the pause menu
 	if _shots.has(_frame_no):
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(OS.get_environment("TB_SHOT_DIR").path_join("shot_%05d.png" % _frame_no))

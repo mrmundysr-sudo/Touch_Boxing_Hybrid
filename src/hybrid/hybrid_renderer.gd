@@ -184,10 +184,12 @@ func _draw_all() -> void:
 		_draw_torso()
 		_draw_head_front()
 		_draw_telegraph()          # behind the gloves, so it frames them instead of covering them
+		_draw_smear()
 		for i in 2:
 			_draw_arm(i)
 	else:
 		_draw_h_lower()
+		_draw_smear()
 		for i in 2:
 			_draw_arm(i)
 		_draw_torso()
@@ -412,27 +414,34 @@ func _draw_sweat() -> void:
 		draw_arc(p, r * 1.2, 0.0, TAU, 12, Color(0.25, 0.22, 0.2, a * 0.7), 1.2, true)
 		draw_circle(p + Vector2(-r * 0.3, -r * 0.5), r * 0.35, Color(1, 1, 1, a))
 
-## Motion smear behind a fast-moving glove (replaces the pencil renderer's graphite trail): a short tapered
-## translucent wedge from the glove back along its path, only while the glove is really travelling.
+## Glove trail bookkeeping (the base class draws graphite lines here; the illustrated look draws a smear
+## BEHIND the arm instead, see _draw_smear).
 func _update_trail() -> void:
 	for i in 2:
 		var t: Array = _trail[i]
 		t.push_front(_gl[i])
 		if t.size() > 4:
 			t.pop_back()
+
+## Motion smear: a short, soft, translucent wedge trailing a fast glove, drawn before the arm so the glove
+## sits on top of it (frames the motion instead of covering the glove).
+func _draw_smear() -> void:
+	for i in 2:
+		var t: Array = _trail[i]
 		if t.size() < 3:
 			continue
-		var v: Vector2 = t[0] - t[2]
+		var v: Vector2 = _gl[i] - t[1]
 		var speed := v.length()
-		if speed < 80.0:
+		if speed < 50.0:
 			continue
-		var a := clampf((speed - 80.0) / 220.0, 0.0, 0.32)
+		var a := clampf((speed - 50.0) / 260.0, 0.0, 0.22)
 		var dir := v / speed
 		var nr := Vector2(-dir.y, dir.x)
-		var r := 46.0 * float(_P().glove_k) * pose.glove_scale[i]
-		var tail: Vector2 = t[0] - dir * minf(speed * 1.4, 160.0)
-		var poly := PackedVector2Array([t[0] + nr * r, t[0] - nr * r, tail])
-		draw_polygon(poly, PackedColorArray([Color(1.0, 0.95, 0.85, a), Color(1.0, 0.95, 0.85, a), Color(1.0, 0.95, 0.85, 0.0)]))
+		var r := 40.0 * float(_P().glove_k) * pose.glove_scale[i]
+		var tail: Vector2 = _gl[i] - dir * minf(speed * 1.6, 170.0)
+		var c0 := Color(1.0, 0.93, 0.78, a)
+		var c1 := Color(1.0, 0.93, 0.78, 0.0)
+		draw_polygon(PackedVector2Array([_gl[i] + nr * r, _gl[i] - nr * r, tail - nr * r * 0.3, tail + nr * r * 0.3]), PackedColorArray([c0, c0, c1, c1]))
 
 ## Attack tell (presentation only, combat timing untouched): while Bruno winds up, a warm glow builds behind
 ## the punching glove; the haymaker glows red and flashes a "!" over his head. Reads at a glance on a phone.
