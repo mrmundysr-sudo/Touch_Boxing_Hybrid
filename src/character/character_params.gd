@@ -66,6 +66,11 @@ var stripe_wash: int = 0
 var glove_wash: int = 5
 var cuff_wash: int = 0
 var hair_wash: int = 14
+# --- illustrated (hybrid) rig. Empty = pencil renderer. Units: rig px = torso-texture px * torso_k.
+var style: String = "pencil"
+var hy: Dictionary = {}
+var block_l: Vector2 = Vector2(-50.0, -34.0)     # glove targets while blocking (relative to the neck base)
+var block_r: Vector2 = Vector2(50.0, -34.0)
 var line_w: float = 2.4
 
 static func opponent() -> CharacterParams:
@@ -128,6 +133,38 @@ static func opponent() -> CharacterParams:
 	p.seed_v = 0.13
 	return p
 
+## Illustrated Bruno: proportions come from the approved art (measured pivots), motion from the same animator.
+static func opponent_hybrid() -> CharacterParams:
+	var p := opponent()
+	p.style = "hybrid"
+	p.scale = 0.92
+	p.hy = {"torso_k": 1.0, "head_k": 0.74, "head_width": 205.0, "head_anchor": Vector2(0.0, -14.0), "head_center_up": 92.0,
+		"head_follow": 0.8, "arm_k": 1.12, "glove_k": 1.0, "reach": 1.32, "shorts_k": 0.92, "shorts_dy": -10.0,
+		"leg_k": 0.95, "hip_dx": 52.0, "hip_dy": 120.0, "crouch_px": 60.0, "bow_k": 1.0, "bow_mix": 0.35, "comfort": 0.55, "pole": Vector3(0.15, 0.8, 0.45), "persp": 520.0}
+	p.guard_l = Vector2(-56.0, 34.0)
+	p.guard_r = Vector2(60.0, 50.0)
+	p.guard_bow_l = Vector2(-46.0, 98.0)
+	p.guard_bow_r = Vector2(46.0, 94.0)
+	p.block_l = Vector2(-46.0, -64.0)
+	p.block_r = Vector2(46.0, -64.0)
+	return p
+
+## Illustrated Kid (seen from behind).
+static func player_hybrid() -> CharacterParams:
+	var p := player()
+	p.style = "hybrid"
+	p.scale = 1.0
+	p.hy = {"torso_k": 1.0, "head_k": 0.74, "head_width": 170.0, "head_anchor": Vector2(0.0, -20.0), "head_center_up": 95.0,
+		"head_follow": 0.8, "arm_k": 0.78, "glove_k": 0.92, "reach": 1.30, "shorts_k": 1.25, "shorts_dy": -14.0,
+		"leg_k": 1.0, "hip_dx": 40.0, "hip_dy": 100.0, "crouch_px": 60.0, "bow_k": 1.0, "bow_mix": 0.35, "comfort": 0.82, "pole": Vector3(0.6, 0.7, 0.4), "persp": 520.0, "band_dy": -6.0, "knot_dx": 22.0, "knot_rot": 0.55}
+	p.guard_l = Vector2(-96.0, -100.0)
+	p.guard_r = Vector2(96.0, -100.0)
+	p.guard_bow_l = Vector2(-70.0, 60.0)
+	p.guard_bow_r = Vector2(70.0, 60.0)
+	p.block_l = Vector2(-62.0, -150.0)
+	p.block_r = Vector2(62.0, -150.0)
+	return p
+
 static func player() -> CharacterParams:
 	var p := CharacterParams.new()
 	p.id = "kid"
@@ -176,4 +213,6 @@ static func player() -> CharacterParams:
 	p.cuff_wash = Pencil.W_ROPE_WHITE
 	p.hair_wash = Pencil.W_HAIR
 	p.seed_v = 0.57
+	p.block_l = Vector2(-58.0, -128.0)
+	p.block_r = Vector2(58.0, -128.0)
 	return p

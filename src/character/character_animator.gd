@@ -213,11 +213,8 @@ func update(dt: float, s: Dictionary, foe: Dictionary) -> CharacterPose:
 
 	# --- block pose: gloves in front of the face
 	if _block > 0.01:
-		var bl := Vector2(-52.0, -92.0) if not front else Vector2(-50.0, -34.0)
-		var br := Vector2(52.0, -92.0) if not front else Vector2(50.0, -34.0)
-		if not front:
-			bl = Vector2(-58.0, -128.0)
-			br = Vector2(58.0, -128.0)
+		var bl := P.block_l
+		var br := P.block_r
 		var kk := _block if act == A.BLOCK else _block * 0.0
 		gl[0] = gl[0].lerp(bl + droop * 0.3, kk)
 		gl[1] = gl[1].lerp(br + droop * 0.3, kk)

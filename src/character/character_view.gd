@@ -26,7 +26,7 @@ var opacity: float:
 func setup(p: CharacterParams, use_group: bool, seed_v: int = 1) -> void:
 	params = p
 	cond = VisualCondition.new(seed_v)
-	renderer = CharacterRenderer.new()
+	renderer = HybridRenderer.new() if p.style == "hybrid" else CharacterRenderer.new()
 	renderer.params = p
 	renderer.cond = cond
 	renderer.scale = Vector2(p.scale, p.scale)
@@ -64,6 +64,8 @@ func update_view(dt: float, snap: Dictionary) -> void:
 		anim.aim_body = (hp + Vector2(0, 150.0 * foe.params.scale)) / params.scale
 		anim.foe_dir = signf(hp.x) if absf(hp.x) > 1.0 else -1.0
 	anim.update(dt, snap, foe_snap_dummy)
+	if renderer is HybridRenderer:
+		(renderer as HybridRenderer).snap = snap
 
 ## combat said we were hit (for localized bruises). info comes from CombatSystem.punch_result.
 func on_hit_taken(info: Dictionary) -> void:
@@ -74,3 +76,5 @@ func on_hit_taken(info: Dictionary) -> void:
 			GameAction.Type.UPPERCUT: zone = 2
 			GameAction.Type.SPECIAL: zone = 3
 		cond.register_hit(zone, int(info.side), clampf(info.damage / 10.0, 0.3, 2.5), params.front)
+		if renderer is HybridRenderer:
+			(renderer as HybridRenderer).hit(clampf(info.damage / 12.0, 0.3, 1.0))
