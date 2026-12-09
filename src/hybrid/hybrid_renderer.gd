@@ -159,9 +159,18 @@ func _glove_cuff_dist(i: int) -> float:
 
 # ------------------------------------------------------------------ draw
 
+static var prof_us: int = 0
+static var prof_n: int = 0
+
 func _draw() -> void:
 	if params == null or cond == null:
 		return
+	var t0 := Time.get_ticks_usec()
+	_draw_all()
+	prof_us += Time.get_ticks_usec() - t0
+	prof_n += 1
+
+func _draw_all() -> void:
 	var dt := clampf(time - _t_prev, 0.0, 0.05)
 	_t_prev = time
 	_solve_h()

@@ -117,10 +117,13 @@ func _ready() -> void:
 	audio.start_ambience()
 	if OS.get_environment("TB_SPEED").is_valid_int():
 		_fast_forward = clampi(int(OS.get_environment("TB_SPEED")), 1, 20)
-	if OS.get_environment("TB_BOT") == "skilled":      # dev/validation only: let a scripted bot play
-		if ResourceLoader.exists("res://tests/bots.gd"):   # not shipped in exports
-			var bots = load("res://tests/bots.gd")
-			debug_bot = bots.Skilled.new(match_mgr.combat, 0.3, 4, 0.1)
+	var bot_kind := OS.get_environment("TB_BOT")
+	if bot_kind != "" and ResourceLoader.exists("res://tests/bots.gd"):   # dev/validation only; not shipped
+		var bots = load("res://tests/bots.gd")
+		match bot_kind:
+			"skilled": debug_bot = bots.Skilled.new(match_mgr.combat, 0.3, 4, 0.1)
+			"weak": debug_bot = bots.Skilled.new(match_mgr.combat, 0.75, 5, 0.55)
+			"masher": debug_bot = bots.Masher.new(match_mgr.combat)
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	# title card first (skipped for automated runs; art-style switches restart straight into the fight)
@@ -174,8 +177,34 @@ func _do_rematch() -> void:
 
 # ------------------------------------------------------------------ frame
 
+var _perf: Array = []
+
+func _perf_probe(real_dt: float) -> void:
+	# dev/validation only (TB_PERF=1): frame, script and draw metrics, summarised at exit
+	_perf.append([real_dt * 1000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+		Performance.get_monitor(Performance.OBJECT_COUNT)])
+
+func _exit_tree() -> void:
+	if _perf.size() < 30:
+		return
+	var n := _perf.size() - 20
+	var acc := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var worst := 0.0
+	for i in range(20, _perf.size()):
+		for k in 7:
+			acc[k] += _perf[i][k]
+		worst = maxf(worst, _perf[i][1])
+	if HybridRenderer.prof_n > 0:
+		print("PERF hybrid fighter draw: %.3f ms per fighter per frame (%d samples)" % [float(HybridRenderer.prof_us) / HybridRenderer.prof_n / 1000.0, HybridRenderer.prof_n])
+	print("PERF style=%s frames=%d frame_ms=%.2f script_ms=%.2f script_ms_max=%.2f draw_calls=%.0f primitives=%.0f static_mem_mb=%.1f tex_mem_mb=%.1f objects=%.0f" % [
+		GameSettings.art_style, n, acc[0] / n, acc[1] / n, worst, acc[2] / n, acc[3] / n, acc[4] / n, acc[5] / n, acc[6] / n])
+
 func _process(real_dt: float) -> void:
 	_frame_no += 1
+	if OS.get_environment("TB_PERF") == "1":
+		_perf_probe(real_dt)
 	if _shots.has(_frame_no):
 		var img := get_viewport().get_texture().get_image()
 		img.save_png(OS.get_environment("TB_SHOT_DIR").path_join("shot_%05d.png" % _frame_no))

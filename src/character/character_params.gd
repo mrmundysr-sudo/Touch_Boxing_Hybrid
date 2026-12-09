@@ -150,7 +150,7 @@ static func opponent_hybrid() -> CharacterParams:
 	p.block_l = Vector2(-46.0, -64.0)
 	p.block_r = Vector2(46.0, -64.0)
 	p.fall_lean = 1.32
-	p.fall_root = Vector2(40.0, 72.0)
+	p.fall_root = Vector2(-70.0, 72.0)
 	return p
 
 ## Illustrated Kid (seen from behind).

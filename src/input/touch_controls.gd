@@ -146,7 +146,7 @@ func _paint_ill(c: Control) -> void:
 			var inward := -float(g)
 			_arrow_ill(c, center + Vector2(0, -rr * 1.0), Vector2(0, -1), 0.7)
 			_arrow_ill(c, center + Vector2(inward * rr * 1.0, 0), Vector2(inward, 0), 0.7)
-	if _show_help and recognizer.enabled:
+	if _show_help and recognizer.enabled and _t < 30.0:
 		HudArt.text(c, "tap = jab   swipe in = hook   swipe up = uppercut   swipe ← → dodge   ↓ duck   hold both = block",
 			Vector2(vs.x * 0.5 - 420.0, vs.y - 18.0), 17, Color(0.96, 0.9, 0.78, 0.85), HudArt.ui(), Color(0.05, 0.03, 0.02, 0.8), 4, HORIZONTAL_ALIGNMENT_CENTER, 840.0)
 
